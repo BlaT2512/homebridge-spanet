@@ -86,6 +86,11 @@ export class SpaNETHomebridgePlatform implements DynamicPlatformPlugin {
 
     const spaDevices: SpaDeviceContext[] = [
       {
+        deviceId: 'spanet.thermostat.heaterpump',
+        displayName: 'Heater',
+        deviceClass: 'Thermostat',
+      },
+      {
         deviceId: 'spanet.pump.blower',
         displayName: 'Blower',
         deviceClass: 'Blower',
@@ -120,14 +125,8 @@ export class SpaNETHomebridgePlatform implements DynamicPlatformPlugin {
     ];
 
     for (const pump of pumpsAndBlower.pumps) {
-      if (pump.pumpNumber === -1) {
-        spaDevices.push({
-          deviceId: 'spanet.thermostat.heaterpump',
-          displayName: 'Heater',
-          deviceClass: 'Thermostat',
-          apiId: pump.id,
-        });
-      } else {
+      // A pump numbered -1 is the heater pump, which is represented by the Heater thermostat above
+      if (pump.pumpNumber !== -1) {
         spaDevices.push({
           deviceId: 'spanet.pump.pump' + pump.pumpNumber,
           displayName: 'Jet ' + pump.pumpNumber,
