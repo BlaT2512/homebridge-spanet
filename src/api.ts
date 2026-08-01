@@ -92,6 +92,13 @@ export class SpaNETApi {
         this.rateLimitResetsAt = Date.parse(response.headers['x-rate-limit-reset']);
       }
       return response;
+    }, error => {
+      // The API explains a rejected request in the response body, which is otherwise lost
+      if (axios.isAxiosError(error) && error.response !== undefined) {
+        const body = typeof error.response.data === 'string' ? error.response.data : JSON.stringify(error.response.data);
+        error.message = `${error.message} (${error.config?.method?.toUpperCase()} ${error.config?.url}): ${body}`;
+      }
+      return Promise.reject(error);
     });
   }
 
