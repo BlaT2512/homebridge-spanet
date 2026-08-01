@@ -47,10 +47,15 @@ export class SpaPoller {
   private readonly updateListeners: SpaUpdateListener[] = [];
   private readonly unreachableListeners: SpaUnreachableListener[] = [];
 
+  /**
+   * @param includeSleepTimers whether to poll the spa's sleep timers, which cost an extra request
+   *   per cycle and are reported by an endpoint of their own
+   */
   constructor(
     private readonly api: SpaNETApi,
     private readonly spaId: number,
     private readonly log: Logger,
+    private readonly includeSleepTimers: boolean,
   ) {}
 
   onUpdate(listener: SpaUpdateListener): void {
@@ -133,13 +138,14 @@ export class SpaPoller {
     this.polling = true;
     this.lastPollStartedAt = Date.now();
     try {
-      const [information, dashboard, pumpsAndBlower, lights] = await Promise.all([
+      const [information, dashboard, pumpsAndBlower, lights, sleepTimers] = await Promise.all([
         this.api.information(this.spaId),
         this.api.dashboard(this.spaId),
         this.api.pumpsAndBlower(this.spaId),
         this.api.lightDetails(this.spaId),
+        this.includeSleepTimers ? this.api.sleepTimers(this.spaId) : [],
       ]);
-      this.latest = { information, dashboard, pumpsAndBlower, lights };
+      this.latest = { information, dashboard, pumpsAndBlower, lights, sleepTimers };
       if (this.unreachableReported) {
         this.log.info('Contact with the spa has been restored');
       }

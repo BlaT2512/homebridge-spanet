@@ -91,6 +91,9 @@ export class SpaNETHomebridgePlatform implements DynamicPlatformPlugin {
       expose.sleepTimers ? this.spanet.sleepTimers(this.spaId) : [],
     ]);
 
+    this.log.debug('Pumps and blower: %s', JSON.stringify(pumpsAndBlower));
+    this.log.debug('Sleep timers: %s', JSON.stringify(sleepTimers));
+
     const spaDevices: SpaDeviceContext[] = [
       {
         deviceId: 'spanet.thermostat.heaterpump',
@@ -152,7 +155,7 @@ export class SpaNETHomebridgePlatform implements DynamicPlatformPlugin {
       });
     }
 
-    this.poller = new SpaPoller(this.spanet, this.spaId, this.log);
+    this.poller = new SpaPoller(this.spanet, this.spaId, this.log, expose.sleepTimers);
 
     const validUUIDs = new Set<string>();
     for (const device of spaDevices) {

@@ -86,7 +86,6 @@ export interface SettingsSummary {
   operationMode: string;
   heatPumpMode: string;
   powersaveTimer: PowerSaveTimer;
-  sleepTimers: SleepTimerSetting[];
   pumpTimeOut: number | string;
 }
 
@@ -107,4 +106,6 @@ export interface SpaSnapshot {
   dashboard: Dashboard;
   pumpsAndBlower: PumpsAndBlower;
   lights: LightDetails;
+  /** Empty when the poller has been told the spa's sleep timers are not in use. */
+  sleepTimers: SleepTimerSetting[];
 }
