@@ -77,11 +77,18 @@ export class SpaNETHomebridgePlatform implements DynamicPlatformPlugin {
     }
     this.spaId = spa.id;
 
+    // The spa's less commonly used controls are exposed unless the configuration opts out of them
+    const expose = {
+      keypadLock: this.config.showKeypadLock !== false,
+      powerSave: this.config.showPowerSave !== false,
+      sleepTimers: this.config.showSleepTimers !== false,
+    };
+
     this.log.info('Logged in successfully, fetching data for %s...', spaName);
     const [pumpsAndBlower, lights, sleepTimers] = await Promise.all([
       this.spanet.pumpsAndBlower(this.spaId),
       this.spanet.lightDetails(this.spaId),
-      this.spanet.sleepTimers(this.spaId),
+      expose.sleepTimers ? this.spanet.sleepTimers(this.spaId) : [],
     ]);
 
     const spaDevices: SpaDeviceContext[] = [
@@ -102,11 +109,11 @@ export class SpaNETHomebridgePlatform implements DynamicPlatformPlugin {
         deviceClass: 'Lights',
         apiId: lights.lightId,
       },
-      {
+      ...(expose.keypadLock ? [{
         deviceId: 'spanet.lockmechanism.keypadlock',
-        displayName: 'Lock',
+        displayName: 'Keypad Lock',
         deviceClass: 'Lock',
-      },
+      }] : []),
       {
         deviceId: 'spanet.valve.sanitise',
         displayName: 'Clean',
@@ -117,11 +124,11 @@ export class SpaNETHomebridgePlatform implements DynamicPlatformPlugin {
         displayName: 'Operation Mode',
         deviceClass: 'ModeSwitch',
       },
-      {
+      ...(expose.powerSave ? [{
         deviceId: 'spanet.controlswitch.powersave',
         displayName: 'Power Save',
         deviceClass: 'PowerSwitch',
-      },
+      }] : []),
     ];
 
     for (const pump of pumpsAndBlower.pumps) {
@@ -155,6 +162,7 @@ export class SpaNETHomebridgePlatform implements DynamicPlatformPlugin {
 
       if (existingAccessory) {
         existingAccessory.context.device = device;
+        existingAccessory.displayName = device.displayName;
         this.api.updatePlatformAccessories([existingAccessory]);
         this.createAccessoryHandler(existingAccessory);
       } else {

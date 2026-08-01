@@ -15,7 +15,7 @@ export class LockAccessory extends SpaAccessory {
     const { Characteristic } = this.platform;
 
     this.service = this.getOrAddService(this.platform.Service.LockMechanism);
-    this.service.setCharacteristic(Characteristic.Name, this.device.displayName);
+    this.nameService(this.service, this.device.displayName);
 
     this.service.getCharacteristic(Characteristic.LockCurrentState)
       .onGet(() => this.lockState(this.snapshot()));

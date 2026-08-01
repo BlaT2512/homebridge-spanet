@@ -1,41 +1,45 @@
-import { CharacteristicValue, HapStatusError, PlatformAccessory, Service } from 'homebridge';
-import { SpaAccessory } from './accessory.js';
+import { PlatformAccessory } from 'homebridge';
+import { SwitchGroupAccessory, SwitchOption } from './switchGroup.js';
 import { SpaNETHomebridgePlatform } from '../platform.js';
 import { SpaSnapshot } from '../types.js';
 
 /**
- * Exposes the spa power save setting as a HomeKit switch. Turning it on uses either low or high
- * power save mode depending on the platform's highPowerSave configuration.
+ * A power save level the spa can be in, pairing the SpaNET API's numeric mode with the switch
+ * shown in HomeKit.
  */
-export class PowerSaveAccessory extends SpaAccessory {
-  private readonly service: Service;
+interface PowerSaveMode extends SwitchOption {
+  /** The numeric mode as reported by the settings summary and used when selecting the mode. */
+  mode: number;
+}
 
+/** Power saving disabled, applied when the active power save switch is turned off. */
+const POWER_SAVE_OFF: PowerSaveMode = { key: 'OFF', mode: 1, label: 'Off' };
+
+const POWER_SAVE_MODES: PowerSaveMode[] = [
+  { key: 'LOW', mode: 2, label: 'Low' },
+  { key: 'HIGH', mode: 3, label: 'High' },
+];
+
+/**
+ * Exposes the spa power save setting as two mutually exclusive HomeKit switches (Low, High).
+ * Turning one on selects that level and turning the active one off disables power saving, so both
+ * switches being off means the spa heats and filters without restriction. Power saving limits
+ * heating during peak electricity hours and is independent of the spa's operation mode.
+ */
+export class PowerSaveAccessory extends SwitchGroupAccessory<PowerSaveMode> {
   constructor(platform: SpaNETHomebridgePlatform, accessory: PlatformAccessory) {
-    super(platform, accessory);
-    const { Characteristic } = this.platform;
-
-    this.service = this.getOrAddService(this.platform.Service.Switch);
-    this.service.setCharacteristic(Characteristic.Name, this.device.displayName);
-
-    this.service.getCharacteristic(Characteristic.On)
-      .onGet(() => this.isOn(this.snapshot()))
-      .onSet(value => this.setOn(value));
+    super(platform, accessory, POWER_SAVE_MODES);
   }
 
-  private isOn(snapshot: SpaSnapshot): boolean {
-    return snapshot.information.settingsSummary.powersaveTimer.mode > 1;
+  protected offOption(): PowerSaveMode | undefined {
+    return POWER_SAVE_OFF;
   }
 
-  private async setOn(value: CharacteristicValue): Promise<void> {
-    const mode = value ? (this.platform.config.highPowerSave ? 3 : 2) : 1;
-    await this.performSet(`power save mode to ${mode}`, () => this.api.setPowerSave(this.spaId, mode));
+  protected isSelected(option: PowerSaveMode, snapshot: SpaSnapshot): boolean {
+    return snapshot.information.settingsSummary.powersaveTimer.mode === option.mode;
   }
 
-  protected update(snapshot: SpaSnapshot): void {
-    this.service.updateCharacteristic(this.platform.Characteristic.On, this.isOn(snapshot));
-  }
-
-  protected setUnavailable(error: HapStatusError): void {
-    this.service.updateCharacteristic(this.platform.Characteristic.On, error);
+  protected select(option: PowerSaveMode): Promise<void> {
+    return this.api.setPowerSave(this.spaId, option.mode);
   }
 }

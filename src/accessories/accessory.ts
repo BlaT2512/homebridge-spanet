@@ -30,7 +30,8 @@ export abstract class SpaAccessory {
     this.accessory.getService(this.platform.Service.AccessoryInformation)!
       .setCharacteristic(this.platform.Characteristic.Manufacturer, 'SpaNET')
       .setCharacteristic(this.platform.Characteristic.Model, this.device.deviceId)
-      .setCharacteristic(this.platform.Characteristic.SerialNumber, this.device.deviceId);
+      .setCharacteristic(this.platform.Characteristic.SerialNumber, this.device.deviceId)
+      .setCharacteristic(this.platform.Characteristic.Name, this.device.displayName);
 
     this.platform.poller?.onUpdate(snapshot => this.update(snapshot));
     this.platform.poller?.onUnreachable(() => this.setUnavailable(this.commFailure()));
@@ -96,6 +97,19 @@ export abstract class SpaAccessory {
 
   protected getOrAddService(type: WithUUID<typeof Service> & (new () => Service)): Service {
     return this.accessory.getService(type) || this.accessory.addService(new type());
+  }
+
+  /**
+   * Give a service the name HomeKit shows for it. Naming every service matters where an accessory
+   * has more than one, and lets a renamed accessory reach the Home app rather than keeping the
+   * name it was first paired under.
+   */
+  protected nameService(service: Service, name: string): void {
+    const { Characteristic } = this.platform;
+    service.setCharacteristic(Characteristic.Name, name);
+    // The Home app takes a service's name from ConfiguredName, and only falls back to Name
+    service.addOptionalCharacteristic(Characteristic.ConfiguredName);
+    service.setCharacteristic(Characteristic.ConfiguredName, name);
   }
 
   /**

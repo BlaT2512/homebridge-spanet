@@ -27,6 +27,8 @@ Password: Your SmartLink app account password
 
 Spa Name: The name of the spa you want to expose. To expose more than one spa, add another instance of the platform to your config with the other spa's name.
 
+Accessories to expose: The keypad lock, power saving and sleep timers are exposed by default. Turn off the ones you don't use to keep them out of the Home app.
+
 # Features
 Here is the things you can control using this plugin through HomeKit:
 * See the temperature of the spa and set a temperature for it to heat/cool to
@@ -34,9 +36,9 @@ Here is the things you can control using this plugin through HomeKit:
 * Turn on and off the blower (variable mode) and change the speed
 * Turn on and off any jets on the spa and set the jet timeout
 * Turn on and off clean cycle for the spa and see time remaining
-* Turn on and off the keypad lock
+* Turn on and off the keypad lock (partial or full lock mode, chosen in the plugin settings)
 * Set the operation mode (normal, economy, away or weekends mode)
-* Turn on and off power saving mode
+* Set power saving to low or high
 * Turn on and off sleep timers (uses already set configuration)
 
 The plugin polls the SpaNET cloud in the background and pushes state changes to HomeKit, so accessories respond instantly and stay up to date. Polling is frequent while you're interacting with the spa in HomeKit and backs off to an occasional keep-alive when idle, to keep load on the SpaNET service low.
