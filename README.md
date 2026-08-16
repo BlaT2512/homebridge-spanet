@@ -25,12 +25,12 @@ Email: The email you use to access the SmartLink app
 
 Password: Your SmartLink app account password
 
-Spa Name: The name of the spa you want to expose. At this time you can only expose one spa, support for more may come in a later release.
+Spa Name: The name of the spa you want to expose. To expose more than one spa, add another instance of the platform to your config with the other spa's name.
 
 # Features
 Here is the things you can control using this plugin through HomeKit:
 * See the temperature of the spa and set a temperature for it to heat/cool to
-* Turn on and off the spa lights (the lights will use the last set mode) and change the brightness - colour coming soon
+* Turn on and off the spa lights, change the brightness and set the colour (snaps to the spa's preset colours)
 * Turn on and off the blower (variable mode) and change the speed
 * Turn on and off any jets on the spa and set the jet timeout
 * Turn on and off clean cycle for the spa and see time remaining
@@ -39,11 +39,8 @@ Here is the things you can control using this plugin through HomeKit:
 * Turn on and off power saving mode
 * Turn on and off sleep timers (uses already set configuration)
 
+The plugin polls the SpaNET cloud in the background and pushes state changes to HomeKit, so accessories respond instantly and stay up to date. Polling is frequent while you're interacting with the spa in HomeKit and backs off to an occasional keep-alive when idle, to keep load on the SpaNET service low.
+
 <p align="center">
   <img src="extras/homekitspa-iphoness.PNG" width="300">
 </p>
-
-# Upcoming Features
-Here are the features planned for v2.2 or future releases:
-* Allow controlling of lights hue/saturation/colour in HomeKit
-* Show how long jets have left before they timeout when they are on - likely not possible however
