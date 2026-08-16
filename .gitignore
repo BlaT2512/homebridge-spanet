@@ -120,6 +120,6 @@ dist
 .pnp.*
 
 .vscode
-package-lock.json
+mise.toml
 .DS_Store
 */.DS_Store

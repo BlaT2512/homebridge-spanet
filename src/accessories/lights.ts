@@ -1,200 +1,146 @@
-import { Service, PlatformAccessory, CharacteristicValue } from 'homebridge';
-import { SpaNETHomebridgePlatform, Endpoint } from '../platform';
+import { CharacteristicValue, HapStatusError, PlatformAccessory, Service } from 'homebridge';
+import { SpaAccessory } from './accessory.js';
+import { SpaNETHomebridgePlatform } from '../platform.js';
+import { SpaSnapshot } from '../types.js';
 
 /**
- * SpaNET Lights Accessory
- * Exposes the spa lights accessory to Homebridge and handle on/off state, brightness and colour
+ * One of the spa's preset light colours, pairing the SpaNET API's colour name with the HSB
+ * representation shown in HomeKit.
  */
-export class SpaNETLightsAccessory {
-  private debounceTimers = new Map<string, NodeJS.Timeout>();
-  private service: Service;
-  private hue = 0;
-  private saturation = 0;
-  private brightness = 100;
-  private spaColourNames = ['green', 'blue', 'teal', 'purple', 'red', 'pink', 'white', 'lime', 'orange'];
-  private spaColours = [
-    [140, 50, 60],
-    [216, 73, 65],
-    [176, 50, 70],
-    [233, 30, 82],
-    [352, 67, 80],
-    [330, 70, 82],
-    [0, 0, 100],
-    [75, 58, 96],
-    [22, 64, 92],
-  ];
+interface SpaColour {
+  name: string;
+  hue: number;
+  saturation: number;
+  brightness: number;
+}
 
-  constructor (
-    private readonly platform: SpaNETHomebridgePlatform,
-    private readonly accessory: PlatformAccessory,
-  ) {
+const SPA_COLOURS: SpaColour[] = [
+  { name: 'green', hue: 140, saturation: 50, brightness: 60 },
+  { name: 'blue', hue: 216, saturation: 73, brightness: 65 },
+  { name: 'teal', hue: 176, saturation: 50, brightness: 70 },
+  { name: 'purple', hue: 233, saturation: 30, brightness: 82 },
+  { name: 'red', hue: 352, saturation: 67, brightness: 80 },
+  { name: 'pink', hue: 330, saturation: 70, brightness: 82 },
+  { name: 'white', hue: 0, saturation: 0, brightness: 100 },
+  { name: 'lime', hue: 75, saturation: 58, brightness: 96 },
+  { name: 'orange', hue: 22, saturation: 64, brightness: 92 },
+];
 
-    // Set accessory information
-    this.accessory.getService(this.platform.Service.AccessoryInformation)!
-      .setCharacteristic(this.platform.Characteristic.Manufacturer, 'SpaNET')
-      .setCharacteristic(this.platform.Characteristic.Model, accessory.context.device.deviceId)
-      .setCharacteristic(this.platform.Characteristic.SerialNumber, accessory.context.device.deviceId);
+/**
+ * Exposes the spa lights as a HomeKit lightbulb with on/off control, five brightness steps, and
+ * colour control that snaps to the nearest of the spa's preset colours.
+ */
+export class LightsAccessory extends SpaAccessory {
+  private readonly service: Service;
+  private pendingHue?: number;
+  private pendingSaturation?: number;
 
-    // Create the service for this accessory and register GET/SET handlers
-    this.service = this.accessory.getService(this.platform.Service.Lightbulb) ||
-      this.accessory.addService(this.platform.Service.Lightbulb);
-    this.service.setCharacteristic(this.platform.Characteristic.Name, accessory.context.device.displayName);
-    this.service.getCharacteristic(this.platform.Characteristic.On) // Whether the lights are on
-      .onGet(async () => new Promise<boolean>((resolve, reject) => {
-        this.platform.spaData(Endpoint.lights)
-          .then(response => {
-            this.platform.log.debug('Get Characteristic Lights On ->', response.lightOn as boolean);
-            resolve(response.lightOn as boolean);
-          })
-          .catch(() => reject(new Error('Failed to get lights on characteristic for spa device')));
-      }))
-      .onSet(async value => new Promise((resolve, reject) => {
-        this.platform.spanetapi.put('/Lights/SetLightStatus/' + this.accessory.context.device.apiId, {
-          'deviceId': this.platform.spaId,
-          'on': value as boolean,
-        })
-          .then(() => {
-            this.service.updateCharacteristic(this.platform.Characteristic.On, value);
-            this.platform.log.debug('Set Characteristic Lights On ->', value);
-            resolve();
-          })
-          .catch(() => reject(new Error('Failed to set lights on characteristic for spa device')));
-      }));
+  constructor(platform: SpaNETHomebridgePlatform, accessory: PlatformAccessory) {
+    super(platform, accessory);
+    const { Characteristic } = this.platform;
 
-    /*this.service.getCharacteristic(this.platform.Characteristic.Hue) // Hue of the lights
-      .onGet(() => new Promise<number>((resolve, reject) => {
-        this.platform.spaData(Endpoint.lights)
-          .then(response => {
-            this.platform.log.debug('Get Characteristic Lights Colour ->', response.lightColour);
-            this.hue = this.spaColours[this.spaColourNames.indexOf(response.lightColour)][0];
-            this.saturation = this.spaColours[this.spaColourNames.indexOf(response.lightColour)][1];
-            resolve(this.hue);
-          })
-          .catch(() => reject(new Error('Failed to get lights brightness characteristic for spa device')));
-      }))
+    this.service = this.getOrAddService(this.platform.Service.Lightbulb);
+    this.service.setCharacteristic(Characteristic.Name, this.device.displayName);
+
+    this.service.getCharacteristic(Characteristic.On)
+      .onGet(() => this.snapshot().lights.lightOn)
+      .onSet(value => this.setOn(value));
+
+    this.service.getCharacteristic(Characteristic.Brightness)
+      .onGet(() => this.snapshot().lights.lightBrightness * 20)
+      .onSet(value => this.debounce('brightness', () => this.setBrightness(value)))
+      .setProps({ minValue: 0, maxValue: 100, minStep: 20 });
+
+    this.service.getCharacteristic(Characteristic.Hue)
+      .onGet(() => this.colour(this.snapshot())?.hue ?? 0)
       .onSet(value => {
-        this.platform.log.info('HUE: ' + value);
-        this.hue = value as number;
-        this.debounce(this.setLights.bind(this));
+        this.pendingHue = value as number;
+        this.debounce('colour', () => this.setColour());
       });
 
-    this.service.getCharacteristic(this.platform.Characteristic.Saturation) // Saturation of the lights
-      .onGet(() => new Promise<number>((resolve, reject) => {
-        this.platform.spaData(Endpoint.lights)
-          .then(response => {
-            this.platform.log.debug('Get Characteristic Lights Colour ->', response.lightColour);
-            this.hue = this.spaColours[this.spaColourNames.indexOf(response.lightColour)][0];
-            this.saturation = this.spaColours[this.spaColourNames.indexOf(response.lightColour)][1];
-            resolve(this.saturation);
-          })
-          .catch(() => reject(new Error('Failed to get lights brightness characteristic for spa device')));
-      }))
+    this.service.getCharacteristic(Characteristic.Saturation)
+      .onGet(() => this.colour(this.snapshot())?.saturation ?? 0)
       .onSet(value => {
-        this.platform.log.info('SATURATION: ' + value);
-        this.saturation = value as number;
-        this.debounce(this.setLights.bind(this));
-      });*/
-
-    this.service.getCharacteristic(this.platform.Characteristic.Brightness) // Brightness of the lights
-      .onGet(() => new Promise<number>((resolve, reject) => {
-        this.platform.spaData(Endpoint.lights)
-          .then(response => {
-            this.platform.log.debug('Get Characteristic Lights Brightness ->', response.lightBrightness as number * 20);
-            this.brightness = response.lightBrightness as number * 20;
-            resolve(response.lightBrightness as number * 20);
-          })
-          .catch(() => reject(new Error('Failed to get lights brightness characteristic for spa device')));
-      }))
-      .onSet(value => {
-        this.brightness = value as number;
-        this.debounce(this.setBrightness.bind(this, this.brightness));
-        //this.debounce(this.setLights.bind(this));
-      })
-      .setProps({minValue: 0, maxValue: 100, minStep: 20});
-  }
-
-  debounce(func: (...args: any[]) => void, timeout = 500) {
-    clearTimeout(this.debounceTimers.get(func.name));
-    this.debounceTimers.set(
-      func.name,
-      setTimeout(() => func.apply(this), timeout)
-    );
+        this.pendingSaturation = value as number;
+        this.debounce('colour', () => this.setColour());
+      });
   }
 
   /**
-   * setLights - Set the colour and brightness for the spa lights
-   * @returns {Promise}
+   * The spa's current preset colour, or undefined if the spa reports a colour name this plugin
+   * doesn't know.
    */
-  async setLights(): Promise<void> {
-    return new Promise((resolve, reject) => {
-      this.setBrightness(this.brightness)
-        .then(() => {
-          resolve();
-          /*const colourIndex = this.findClosestColour([this.hue, this.saturation, this.brightness], this.spaColours);
-          this.platform.spanetapi.put('/Lights/SetLightColour/' + this.accessory.context.device.apiId, {
-            'deviceId': this.platform.spaId,
-            'colour': this.spaColourNames[colourIndex],
-          })
-            .then(() => {
-              this.service.updateCharacteristic(this.platform.Characteristic.Hue, this.spaColours[colourIndex][0]);
-              this.service.updateCharacteristic(this.platform.Characteristic.Saturation, this.spaColours[colourIndex][1]);
-              this.platform.log.debug('Set Characteristic Lights Colour ->', this.spaColourNames[colourIndex]);
-              resolve();
-            })
-            .catch(() => reject(new Error('Failed to set lights colour characteristic for spa device')));*/
-        })
-        .catch(e => reject(e));
-    });
+  private colour(snapshot: SpaSnapshot): SpaColour | undefined {
+    return SPA_COLOURS.find(colour => colour.name === snapshot.lights.lightColour);
+  }
+
+  private async setOn(value: CharacteristicValue): Promise<void> {
+    const on = value as boolean;
+    await this.performSet(`lights ${on ? 'on' : 'off'}`, () => this.api.setLightStatus(this.device.apiId!, this.spaId, on));
+  }
+
+  private async setBrightness(value: CharacteristicValue): Promise<void> {
+    const roundedPercent = Math.ceil(value as number / 20) * 20;
+    if (roundedPercent <= 0) {
+      return;
+    }
+    await this.performSet(`lights brightness to ${roundedPercent}%`,
+      () => this.api.setLightBrightness(this.device.apiId!, this.spaId, roundedPercent / 20));
+    this.service.updateCharacteristic(this.platform.Characteristic.Brightness, roundedPercent);
   }
 
   /**
-   * setBrightness - Set the brightness for the spa lights
-   * @param {number} value - The target lights brightness (0-100 %)
-   * @returns {Promise}
+   * Apply the hue/saturation most recently requested by HomeKit, snapping to the nearest of the
+   * spa's preset colours. Hue and saturation usually arrive as a pair in quick succession, so
+   * this runs debounced and combines whichever components are pending with the current colour.
    */
-  async setBrightness(value: CharacteristicValue): Promise<void> {
-    const roundedValue = Math.ceil(value as number / 20) * 20;
-    this.platform.log.debug('Rounding brightness', value, 'to', roundedValue / 20);
-    return new Promise((resolve, reject) => {
-      if (roundedValue > 0) {
-        this.platform.spanetapi.put('/Lights/SetLightBrightness/' + this.accessory.context.device.apiId, {
-          'deviceId': this.platform.spaId,
-          'brightness': roundedValue / 20,
-        })
-          .then(() => {
-            //this.service.updateCharacteristic(this.platform.Characteristic.On, true);
-            this.service.updateCharacteristic(this.platform.Characteristic.Brightness, roundedValue);
-            this.platform.log.debug('Set Characteristic Lights Brightness ->', roundedValue);
-            resolve();
-          })
-          .catch(() => reject(new Error('Failed to set lights brightness characteristic for spa device')));
-      } else {
-        resolve();
-      }
-    });
+  private async setColour(): Promise<void> {
+    const current = this.platform.poller?.latest !== undefined ? this.colour(this.platform.poller.latest) : undefined;
+    const hue = this.pendingHue ?? current?.hue ?? 0;
+    const saturation = this.pendingSaturation ?? current?.saturation ?? 0;
+    this.pendingHue = undefined;
+    this.pendingSaturation = undefined;
+
+    const target = LightsAccessory.closestColour(hue, saturation);
+    await this.performSet(`lights colour to ${target.name}`, () => this.api.setLightColour(this.device.apiId!, this.spaId, target.name));
+    this.service.updateCharacteristic(this.platform.Characteristic.Hue, target.hue);
+    this.service.updateCharacteristic(this.platform.Characteristic.Saturation, target.saturation);
   }
 
   /**
-   * Find closest colour from array of discrete colours to given HSB colour
-   * @param {number[]} targetColour - The target HSB colour
-   * @param {number[][]} colourArray - The array of HSB colours to match against
-   * @returns {number} - The index of the closest colour in the array
+   * The preset colour closest to the given hue and saturation, measured by Euclidean distance
+   * with hue distance wrapping around the colour wheel.
    */
-  findClosestColour(targetColour: number[], colourArray: number[][]): number {
+  private static closestColour(hue: number, saturation: number): SpaColour {
+    let closest = SPA_COLOURS[0];
     let minDistance = Infinity;
-    let closestColourIndex = -1;
-
-    for (let i = 0; i < colourArray.length; i++) {
-      const deltaHue = Math.abs(targetColour[0] - colourArray[i][0]);
-      const deltaSaturation = Math.abs(targetColour[1] - colourArray[i][1]);
-      const deltaBrightness = Math.abs(targetColour[2] - colourArray[i][2]);
-      const distance = Math.sqrt(deltaHue ** 2 + deltaSaturation ** 2 + deltaBrightness ** 2);
+    for (const colour of SPA_COLOURS) {
+      const rawHueDelta = Math.abs(hue - colour.hue);
+      const hueDelta = Math.min(rawHueDelta, 360 - rawHueDelta);
+      const saturationDelta = saturation - colour.saturation;
+      const distance = Math.sqrt(hueDelta ** 2 + saturationDelta ** 2);
       if (distance < minDistance) {
         minDistance = distance;
-        closestColourIndex = i;
+        closest = colour;
       }
     }
+    return closest;
+  }
 
-    return closestColourIndex;
+  protected update(snapshot: SpaSnapshot): void {
+    const { Characteristic } = this.platform;
+    this.service.updateCharacteristic(Characteristic.On, snapshot.lights.lightOn);
+    this.service.updateCharacteristic(Characteristic.Brightness, snapshot.lights.lightBrightness * 20);
+    const colour = this.colour(snapshot);
+    if (colour !== undefined) {
+      this.service.updateCharacteristic(Characteristic.Hue, colour.hue);
+      this.service.updateCharacteristic(Characteristic.Saturation, colour.saturation);
+    }
+  }
+
+  protected setUnavailable(error: HapStatusError): void {
+    const { Characteristic } = this.platform;
+    this.service.updateCharacteristic(Characteristic.On, error);
+    this.service.updateCharacteristic(Characteristic.Brightness, error);
   }
 }

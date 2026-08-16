@@ -31,12 +31,26 @@
         "required": true,
         "description": "Use full keypad lock mode when turning keypad lock on in Home app (off - partial mode)"
       },
-      "highPowerSave": {
-        "title": "High Power Save Mode",
+      "showKeypadLock": {
+        "title": "Keypad Lock",
         "type": "boolean",
-        "default": false,
+        "default": true,
         "required": true,
-        "description": "Use high power save mode when turning power save on in Home app (off - low mode)"
+        "description": "Expose the keypad lock in the Home app, as Partial and Full switches"
+      },
+      "showPowerSave": {
+        "title": "Power Save",
+        "type": "boolean",
+        "default": true,
+        "required": true,
+        "description": "Expose power saving in the Home app, as Low and High switches"
+      },
+      "showSleepTimers": {
+        "title": "Sleep Timers",
+        "type": "boolean",
+        "default": true,
+        "required": true,
+        "description": "Expose the spa's sleep timers in the Home app, as a switch for each timer"
       }
     }
   },
@@ -59,8 +73,18 @@
       "expandable": true,
       "expanded": false,
       "items": [
-        "fullLock",
-        "highPowerSave"
+        "fullLock"
+      ]
+    },
+    {
+      "type": "section",
+      "title": "Accessories to expose",
+      "expandable": true,
+      "expanded": false,
+      "items": [
+        "showKeypadLock",
+        "showPowerSave",
+        "showSleepTimers"
       ]
     }
   ]
