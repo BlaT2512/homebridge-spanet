@@ -1,23 +1,23 @@
 import axios from 'axios';
 import axiosRetry from 'axios-retry';
 import { API, DynamicPlatformPlugin, Logger, PlatformAccessory, PlatformConfig, Service, Characteristic } from 'homebridge';
-import { PLATFORM_NAME, PLUGIN_NAME } from './settings';
-import { SpaNETPlatformAccessory } from './platformAccessory';
-import { SpaNETLightsAccessory } from './accessories/lights';
+import { PLATFORM_NAME, PLUGIN_NAME } from './settings.js';
+import { SpaNETPlatformAccessory } from './platformAccessory.js';
+import { SpaNETLightsAccessory } from './accessories/lights.js';
 
 /**
  * SpaNET Homebridge Platform
  * Parses the user config and attempts to connect to and register spas with Homebridge
  */
 export class SpaNETHomebridgePlatform implements DynamicPlatformPlugin {
-  public readonly Service: typeof Service = this.api.hap.Service;
-  public readonly Characteristic: typeof Characteristic = this.api.hap.Characteristic;
+  public readonly Service: typeof Service;
+  public readonly Characteristic: typeof Characteristic;
   public readonly accessories: PlatformAccessory[] = [];
 
   spanetapi = axios.create ({
     baseURL: 'https://app.spanet.net.au/api',
     timeout: 2000,
-    headers: {'User-Agent': 'SpaNET/2 CFNetwork/1465.1 Darwin/23.0.0'},
+    headers: { 'User-Agent': 'SpaNET/2 CFNetwork/1465.1 Darwin/23.0.0' },
     validateStatus: status => status === 200,
   });
 
@@ -28,13 +28,16 @@ export class SpaNETHomebridgePlatform implements DynamicPlatformPlugin {
   userdeviceid = '';
 
   private apiRateLimitResets = 0;
-  apiData = { [Endpoint.information]: {}, [Endpoint.dashboard]: {}, [Endpoint.pumps]: {}, [Endpoint.lights]: {} };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  apiData: Record<Endpoint, any> = { [Endpoint.information]: {}, [Endpoint.dashboard]: {}, [Endpoint.pumps]: {}, [Endpoint.lights]: {} };
 
   constructor (
     public readonly log: Logger,
     public readonly config: PlatformConfig,
     public readonly api: API,
   ) {
+    this.Service = api.hap.Service;
+    this.Characteristic = api.hap.Characteristic;
     this.log.debug('Finished initializing platform:', this.config.name);
 
     this.api.on('didFinishLaunching', () => {
@@ -64,8 +67,8 @@ export class SpaNETHomebridgePlatform implements DynamicPlatformPlugin {
               });
               this.accessToken = response.data.access_token;
               this.refreshToken = response.data.refresh_token;
-              this.spanetapi.defaults.headers.common['Authorization'] = 'Bearer ' + this.accessToken;
-              requestConfig.headers!['Authorization'] = 'Bearer ' + this.accessToken;
+              this.spanetapi.defaults.headers.common.Authorization = 'Bearer ' + this.accessToken;
+              requestConfig.headers!.Authorization = 'Bearer ' + this.accessToken;
             } catch (error) {
               this.log.error('Failed to refresh auth token', error);
             }
@@ -88,14 +91,14 @@ export class SpaNETHomebridgePlatform implements DynamicPlatformPlugin {
   }
   
   async spaData(endpoint: Endpoint): Promise<any> { // eslint-disable-line @typescript-eslint/no-explicit-any
-    if (this.apiData[endpoint]['apiRefreshing']) {
+    if (this.apiData[endpoint].apiRefreshing) {
       return new Promise((resolve, reject) => {
         const interval = setInterval(() => {
-          if (this.apiData[endpoint]['apiRefreshing']) {
+          if (this.apiData[endpoint].apiRefreshing) {
             return;
           }
           clearInterval(interval);
-          if (this.apiData[endpoint]['apiSuccess']) {
+          if (this.apiData[endpoint].apiSuccess) {
             resolve(this.apiData[endpoint]);
           } else {
             reject();
@@ -103,23 +106,23 @@ export class SpaNETHomebridgePlatform implements DynamicPlatformPlugin {
         }, 100);
       });
     } else {
-      if (this.apiData[endpoint]['apiSuccess'] && this.apiData[endpoint]['apiExpiry'] > Date.now()) {
+      if (this.apiData[endpoint].apiSuccess && this.apiData[endpoint].apiExpiry > Date.now()) {
         return new Promise(resolve => resolve(this.apiData[endpoint]));
       }
-      this.apiData[endpoint]['apiRefreshing'] = true;
+      this.apiData[endpoint].apiRefreshing = true;
       return new Promise((resolve, reject) => {
         this.spanetapi.get(endpoint + this.spaId)
           .then(response => {
             this.apiData[endpoint] = endpoint === Endpoint.pumps ? response.data.pumpAndBlower : response.data;
-            this.apiData[endpoint]['apiSuccess'] = true;
-            this.apiData[endpoint]['apiExpiry'] = Date.now() + 3000;
-            this.apiData[endpoint]['apiRefreshing'] = false;
+            this.apiData[endpoint].apiSuccess = true;
+            this.apiData[endpoint].apiExpiry = Date.now() + 3000;
+            this.apiData[endpoint].apiRefreshing = false;
             resolve(this.apiData[endpoint]);
           })
           .catch(error => {
             this.log.error(error);
-            this.apiData[endpoint]['apiSuccess'] = false;
-            this.apiData[endpoint]['apiRefreshing'] = false;
+            this.apiData[endpoint].apiSuccess = false;
+            this.apiData[endpoint].apiRefreshing = false;
             reject(); 
           });
       });
@@ -155,7 +158,7 @@ export class SpaNETHomebridgePlatform implements DynamicPlatformPlugin {
           const accessToken = response.data.access_token;
           const accessTokenExpiry = this.tokenExpiry(accessToken);
           const refreshToken = response.data.refresh_token;
-          this.spanetapi.defaults.headers.common['Authorization'] = 'Bearer ' + accessToken;
+          this.spanetapi.defaults.headers.common.Authorization = 'Bearer ' + accessToken;
   
           // Now that the user has successfully logged in, check that the spa that is set exists on their account
           this.spanetapi.get('/Devices')

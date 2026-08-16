@@ -1,7 +1,8 @@
 {
   "displayName": "Homebridge SpaNET",
   "name": "homebridge-spanet",
-  "version": "2.1.2",
+  "type": "module",
+  "version": "3.0.0",
   "description": "Homebridge plugin to control Australian SpaNET spa's with the WiFi SpaLINK plugin module",
   "funding": {
     "type": "paypal",
@@ -16,34 +17,39 @@
     "url": "https://github.com/BlaT2512/homebridge-spanet/issues"
   },
   "engines": {
-    "node": "^18.17.0 || ^20.9.0 || ^22",
-    "homebridge": "^1.7.0 || ^2.0.0-beta.0"
+    "node": "^20.18.0 || ^22.10.0 || ^24.0.0",
+    "homebridge": "^1.8.0 || ^2.0.0-beta.0 || ^2.0.0"
   },
   "main": "dist/index.js",
   "scripts": {
-    "lint": "eslint src/**.ts --max-warnings=0",
+    "lint": "eslint . --max-warnings=0",
     "watch": "npm run build && npm link && nodemon",
     "build": "rimraf ./dist && tsc",
     "prepublishOnly": "npm run lint && npm run build"
   },
   "keywords": [
-    "homebridge-plugin"
+    "homebridge-plugin",
+    "spanet",
+    "spalink",
+    "spa"
   ],
   "dependencies": {
-    "axios": "^1.0.0",
-    "axios-retry": "^3.0.0"
+    "axios": "^1.7.0",
+    "axios-retry": "^4.5.0"
   },
   "devDependencies": {
-    "@types/node": "^14.18.63",
-    "@typescript-eslint/eslint-plugin": "^4.6.1",
-    "@typescript-eslint/parser": "^4.6.1",
-    "eslint": "^7.13.0",
-    "homebridge": "^1.4.0",
-    "nodemon": "^2.0.6",
-    "rimraf": "^3.0.2",
-    "ts-node": "^9.0.0",
-    "typescript": "^4.7.0"
+    "@eslint/js": "^10.0.0",
+    "@types/node": "^22.10.0",
+    "eslint": "^10.0.0",
+    "homebridge": "^2.0.0",
+    "nodemon": "^3.1.0",
+    "rimraf": "^6.0.0",
+    "typescript": "^6.0.0",
+    "typescript-eslint": "^8.59.0"
   },
   "homepage": "https://github.com/BlaT2512/homebridge-spanet#readme",
-  "author": "Blake Tourneur"
+  "author": "Blake Tourneur",
+  "contributors": [
+    "Karl von Randow"
+  ]
 }

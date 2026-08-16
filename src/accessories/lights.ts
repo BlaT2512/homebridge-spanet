@@ -1,5 +1,5 @@
 import { Service, PlatformAccessory, CharacteristicValue } from 'homebridge';
-import { SpaNETHomebridgePlatform, Endpoint } from '../platform';
+import { SpaNETHomebridgePlatform, Endpoint } from '../platform.js';
 
 /**
  * SpaNET Lights Accessory
@@ -110,14 +110,14 @@ export class SpaNETLightsAccessory {
         this.debounce(this.setBrightness.bind(this, this.brightness));
         //this.debounce(this.setLights.bind(this));
       })
-      .setProps({minValue: 0, maxValue: 100, minStep: 20});
+      .setProps({ minValue: 0, maxValue: 100, minStep: 20 });
   }
 
-  debounce(func: (...args: any[]) => void, timeout = 500) {
+  debounce(func: (...args: any[]) => void, timeout = 500) { // eslint-disable-line @typescript-eslint/no-explicit-any
     clearTimeout(this.debounceTimers.get(func.name));
     this.debounceTimers.set(
       func.name,
-      setTimeout(() => func.apply(this), timeout)
+      setTimeout(() => func.apply(this), timeout),
     );
   }
 

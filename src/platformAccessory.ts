@@ -1,5 +1,5 @@
 import { Service, PlatformAccessory, CharacteristicValue } from 'homebridge';
-import { SpaNETHomebridgePlatform, Endpoint } from './platform';
+import { SpaNETHomebridgePlatform, Endpoint } from './platform.js';
 
 /**
  * SpaNET Platform Accessory
@@ -41,11 +41,11 @@ export class SpaNETPlatformAccessory {
         this.service[0].getCharacteristic(this.platform.Characteristic.TargetTemperature) // Target temperature of the spa
           .onGet(this.getTargTemp.bind(this))
           .onSet(this.setTargTemp.bind(this))
-          .setProps({minValue: 5, maxValue: 41, minStep: 0.2});
+          .setProps({ minValue: 5, maxValue: 41, minStep: 0.2 });
         
         this.service[0].getCharacteristic(this.platform.Characteristic.TemperatureDisplayUnits) // Temperature units of the heater
           .onGet(() => this.platform.Characteristic.TemperatureDisplayUnits.CELSIUS)
-          .setProps({minValue: 0, maxValue: 0});
+          .setProps({ minValue: 0, maxValue: 0 });
         break;
       
       case 'Valve': // Jet
@@ -67,7 +67,7 @@ export class SpaNETPlatformAccessory {
         this.service[0].getCharacteristic(this.platform.Characteristic.SetDuration) // How long the timeout for jet is
           .onGet(this.getTimeout.bind(this))
           .onSet(this.setTimeout.bind(this))
-          .setProps({minValue: 0, maxValue: 3600, minStep: 60});
+          .setProps({ minValue: 0, maxValue: 3600, minStep: 60 });
         break;
       
       case 'Blower': // Fan
@@ -85,7 +85,7 @@ export class SpaNETPlatformAccessory {
           .onSet(value => {
             this.debounce(this.setBlowerSpeed.bind(this, value));
           })
-          .setProps({minValue: 0, maxValue: 100, minStep: 20});
+          .setProps({ minValue: 0, maxValue: 100, minStep: 20 });
         break;
       
       case 'Lock': // Lock Mechanism
@@ -120,7 +120,7 @@ export class SpaNETPlatformAccessory {
       
         this.service[0].getCharacteristic(this.platform.Characteristic.RemainingDuration) // How long remaining for sanitise cycle
           .onGet(this.getSanitiseRemaining.bind(this))
-          .setProps({minValue: 0, maxValue: 1200, minStep: 1});
+          .setProps({ minValue: 0, maxValue: 1200, minStep: 1 });
         break;
       
       case 'ModeSwitch': // Operation Mode Switch
